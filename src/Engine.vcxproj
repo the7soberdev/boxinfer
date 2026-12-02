@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3F2A6C41-9E77-4D18-B0A2-6C51F8D3A990}</ProjectGuid>
+    <RootNamespace>Engine</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ApplicationType>Windows</ApplicationType>
+    <AppContainerApplication>false</AppContainerApplication>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <AppContainerApplication>false</AppContainerApplication>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" />
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Configuration)\$(Platform)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Configuration)\$(Platform)\</IntDir>
+    <TargetName>Engine</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/arch:AVX2 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>d3d12.lib;dxgi.lib;dxguid.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalOptions>/APPCONTAINER %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="quant.cpp" />
+    <ClCompile Include="verify.cpp" />
+    <ClCompile Include="lmhead\lmhead_avx2.cpp" />
+    <ClCompile Include="model\gguf.cpp" />
+    <ClCompile Include="model\model_config.cpp" />
+    <ClCompile Include="model\gguf_arena.cpp" />
+    <ClCompile Include="tokenizer\bpe_tokenizer.cpp" />
+    <ClCompile Include="forward\math_ops.cpp" />
+    <ClCompile Include="forward\qwen35_forward.cpp" />
+    <ClCompile Include="server\http.cpp" />
+    <ClCompile Include="server\openai.cpp" />
+    <ClCompile Include="server\server.cpp" />
+    <ClCompile Include="cache\prefix_cache.cpp" />
+    <ClCompile Include="sampler\json_grammar.cpp" />
+    <ClCompile Include="sampler\constrained_sampler.cpp" />
+    <ClCompile Include="upload\aligned_upload.cpp" />
+    <ClCompile Include="upload\win32_backend.cpp" />
+    <ClCompile Include="engine\engine_bridge.cpp" />
+    <ClCompile Include="forward\d3d12_backend.cpp" />
+    <ClCompile Include="model\xmoe.cpp" />
+    <ClCompile Include="model\mem_wipe.cpp" />
+    <ClCompile Include="model\expert_io_pool.cpp" />
+    <ClCompile Include="model\expert_cache.cpp" />
+    <ClInclude Include="quant.h" />
+    <ClInclude Include="lmhead\lmhead_avx2.h" />
+    <ClInclude Include="model\gguf.h" />
+    <ClInclude Include="model\model_config.h" />
+    <ClInclude Include="model\gguf_arena.h" />
+    <ClInclude Include="tokenizer\bpe_tokenizer.h" />
+    <ClInclude Include="forward\math_ops.h" />
+    <ClInclude Include="forward\qwen35_forward.h" />
+    <ClInclude Include="forward\d3d12_backend.h" />
+    <ClInclude Include="engine\engine_bridge.h" />
+    <ClInclude Include="model\xmoe.h" />
+    <ClInclude Include="model\mem_wipe.h" />
+    <ClInclude Include="model\expert_io_pool.h" />
+    <ClInclude Include="model\expert_cache.h" />
+    <None Include="Package.appxmanifest" />
+    <None Include="shaders\q3k_gemv.cso" />
+    <None Include="shaders\q4k_gemv.cso" />
+    <None Include="shaders\q5k_gemv.cso" />
+    <None Include="shaders\q6k_gemv.cso" />
+    <None Include="shaders\q8_0_gemv.cso" />
+    <None Include="shaders\f32_gemv.cso" />
+    <None Include="shaders\q3k_full.cso" />
+    <None Include="shaders\raw_bw_probe.cso" />
+    <None Include="shaders\q4k_full.cso" />
+    <None Include="shaders\q5k_full.cso" />
+    <None Include="shaders\q6k_full.cso" />
+    <None Include="shaders\q8_0_full.cso" />
+    <None Include="shaders\f32_full.cso" />
+    <None Include="shaders\f32_tiny.cso" />
+    <None Include="shaders\op_embed.cso" />
+    <None Include="shaders\op_rms.cso" />
+    <None Include="shaders\op_l2.cso" />
+    <None Include="shaders\op_rope.cso" />
+    <None Include="shaders\op_conv_silu.cso" />
+    <None Include="shaders\op_gdn_params.cso" />
+    <None Include="shaders\op_gdn_step.cso" />
+    <None Include="shaders\op_attn_deint.cso" />
+    <None Include="shaders\op_attn_kv.cso" />
+    <None Include="shaders\op_attn.cso" />
+    <None Include="shaders\op_attn_out.cso" />
+    <None Include="shaders\op_split3.cso" />
+    <None Include="shaders\op_silu_mul.cso" />
+    <None Include="shaders\op_add.cso" />
+    <None Include="shaders\op_clear.cso" />
+    <None Include="shaders\op_gdn_noop.cso" />
+    <None Include="shaders\op_moe_router.cso" />
+    <None Include="shaders\op_moe_accum.cso" />
+    <None Include="shaders\op_quant_q8k.cso" />
+    <None Include="shaders\q3k_q8k.cso" />
+    <None Include="shaders\q4k_q8k.cso" />
+    <None Include="shaders\q5k_q8k.cso" />
+    <None Include="shaders\q6k_q8k.cso" />
+    <None Include="assets\Q3KS_head.bin" />
+    <None Include="images\logo.png" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -1,0 +1,5 @@
+mlx>=0.22.0
+mlx-vlm>=0.7.11
+mlx-lm>=0.21.0
+huggingface-hub>=0.26.0
+pillow>=10.0.0

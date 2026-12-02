@@ -1,0 +1,2 @@
+# Local test binaries are build artifacts, never source.
+build/

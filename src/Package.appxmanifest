@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap">
+  <Identity Name="XboxLlmEngine" Publisher="CN=XboxInferenceProbeDev" Version="0.1.100.0" />
+  <Properties>
+    <DisplayName>Xbox LLM Engine</DisplayName>
+    <PublisherDisplayName>Sober Development</PublisherDisplayName>
+    <Logo>images\logo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Xbox" MinVersion="10.0.26100.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="Engine.exe" EntryPoint="Engine.App">
+      <uap:VisualElements
+        DisplayName="Xbox LLM Engine"
+        Description="Phase 2 Xbox LLM inference engine"
+        BackgroundColor="transparent"
+        Square150x150Logo="images\logo.png"
+        Square44x44Logo="images\logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClientServer" />
+    <Capability Name="privateNetworkClientServer" />
+  </Capabilities>
+</Package>
