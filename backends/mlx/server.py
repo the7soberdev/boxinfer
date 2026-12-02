@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """OpenAI-compatible Apple Silicon MLX inference server.
 
-Implements the shared xbox-llm-engine HTTP + telemetry contract:
+Implements the shared BoxInfer HTTP + telemetry contract:
   - GET  /health
   - GET  /v1/models
   - GET  /v1/models/info
@@ -552,7 +552,7 @@ def make_handler(server_state: MlxServerState):
                     "data": [{
                         "id": mid,
                         "object": "model",
-                        "owned_by": "xbox-llm-engine-mlx",
+                        "owned_by": "boxinfer-mlx",
                         "status": "loaded" if h["model"] else "unloaded",
                     }],
                 })

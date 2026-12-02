@@ -1,0 +1,144 @@
+name: Build BoxInfer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run C++ lmhead, server, model, and Python tests
+        run: |
+          make -C tests/lmhead lmhead
+          make -C tests/engine
+          make -C tests/model
+          bash tests/server/run_all.sh
+          python3 -m unittest tests/test_mlx_server.py tests/test_xmoe_pack.py -v
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Discover SDK and DXC
+        shell: pwsh
+        run: |
+          $lib = "C:\Program Files (x86)\Windows Kits\10\Lib"
+          $ver = (Get-ChildItem $lib | Where-Object { $_.PSIsContainer } | Sort-Object Name -Descending | Select-Object -First 1).Name
+          "SDK_VERSION=$ver" | Out-File $env:GITHUB_ENV -Append
+          $dxc = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\$ver\x64\dxc.exe" | Select-Object -First 1).FullName
+          "DXC=$dxc" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Generate signing cert
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.PFX_PASSWORD }}
+        run: |
+          $pass = if ($env:PFX_PASSWORD) { $env:PFX_PASSWORD } else { 'boxinfer-dev-cert' }
+          $sec = ConvertTo-SecureString -String $pass -Force -AsPlainText
+          New-Item -ItemType Directory -Force cert, src\generated, layout\images, layout\assets, layout\shaders | Out-Null
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=XboxInferenceProbeDev" -KeyUsage DigitalSignature -FriendlyName "XboxInferenceProbeDev" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3")
+          Export-PfxCertificate -Cert $cert -FilePath cert\probe.pfx -Password $sec | Out-Null
+          Export-Certificate -Cert $cert -FilePath cert\probe.cer | Out-Null
+          $b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='
+          [IO.File]::WriteAllBytes("$PWD\layout\images\logo.png", [Convert]::FromBase64String($b64))
+
+      - name: Compile shaders
+        shell: pwsh
+        run: |
+          $entries = @(
+            @{ E='q3k_main'; F='q3k_gemv.cso' },
+            @{ E='q4k_main'; F='q4k_gemv.cso' },
+            @{ E='q5k_main'; F='q5k_gemv.cso' },
+            @{ E='q6k_main'; F='q6k_gemv.cso' },
+            @{ E='q8_0_main'; F='q8_0_gemv.cso' },
+            @{ E='f32_main'; F='f32_gemv.cso' }
+          )
+          & $env:DXC -T cs_6_4 -Fo src\shaders\q3k_full.cso src\shaders\q3k_full.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "shader compile failed: q3k_full" }
+          & $env:DXC -T cs_6_4 -Fo src\shaders\q3k_padded_full.cso src\shaders\q3k_padded_full.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "shader compile failed: q3k_padded_full" }
+          & $env:DXC -T cs_6_4 -Fo src\shaders\raw_bw_probe.cso src\shaders\raw_bw_probe.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "shader compile failed: raw_bw_probe" }
+          $full = @('q4k_full','q5k_full','q6k_full','q8_0_full','f32_full','f32_tiny','q3k_q8k','q4k_q8k','q5k_q8k','q6k_q8k')
+          foreach ($f in $full) {
+            & $env:DXC -T cs_6_4 -Fo "src\shaders\$f.cso" "src\shaders\$f.hlsl"
+            if ($LASTEXITCODE -ne 0) { throw "shader compile failed: $f" }
+          }
+          foreach ($x in $entries) {
+            & $env:DXC -T cs_6_4 -E $x.E -Fo "src\shaders\$($x.F)" src\shaders\quants.hlsl
+            if ($LASTEXITCODE -ne 0) { throw "shader compile failed: $($x.E)" }
+          }
+          # GPU-authoritative forward graph (default-OFF flag). Each HLSL file
+          # has several entry points; compile them to distinct CSOs.
+          $graph = @(
+            @{ E='quant_q8k_main';        F='op_quant_q8k.cso';       S='op_quant_q8k.hlsl' },
+            @{ E='embed_main';            F='op_embed.cso';           S='op_norm.hlsl' },
+            @{ E='rms_main';              F='op_rms.cso';             S='op_norm.hlsl' },
+            @{ E='l2_main';               F='op_l2.cso';              S='op_norm.hlsl' },
+            @{ E='rope_main';             F='op_rope.cso';            S='op_norm.hlsl' },
+            @{ E='conv_silu_main';        F='op_conv_silu.cso';       S='op_gdn.hlsl' },
+            @{ E='gdn_params_main';       F='op_gdn_params.cso';      S='op_gdn.hlsl' },
+            @{ E='gdn_step_main';         F='op_gdn_step.cso';        S='op_gdn.hlsl' },
+            @{ E='attn_deinterleave_main';F='op_attn_deint.cso';       S='op_attn.hlsl' },
+            @{ E='attn_kv_main';          F='op_attn_kv.cso';         S='op_attn.hlsl' },
+            @{ E='attn_main';             F='op_attn.cso';            S='op_attn.hlsl' },
+            @{ E='attn_out_main';         F='op_attn_out.cso';        S='op_attn.hlsl' },
+            @{ E='split3_main';           F='op_split3.cso';          S='op_ffn.hlsl' },
+            @{ E='silu_mul_main';         F='op_silu_mul.cso';        S='op_ffn.hlsl' },
+            @{ E='add_main';              F='op_add.cso';             S='op_ffn.hlsl' },
+            @{ E='clear_main';            F='op_clear.cso';           S='op_clear.hlsl' },
+            @{ E='noop_main';             F='op_gdn_noop.cso';        S='op_gdn_noop.hlsl' },
+            @{ E='moe_router_main';       F='op_moe_router.cso';      S='op_moe.hlsl' },
+            @{ E='moe_router_cached_main';F='op_moe_router_cached.cso';S='op_moe.hlsl' },
+            @{ E='moe_accum_main';        F='op_moe_accum.cso';       S='op_moe.hlsl' }
+          )
+          foreach ($g in $graph) {
+            & $env:DXC -T cs_6_4 -E $g.E -Fo "src\shaders\$($g.F)" "src\shaders\$($g.S)"
+            if ($LASTEXITCODE -ne 0) { throw "shader compile failed: $($g.E) ($($g.S))" }
+          }
+
+      - name: Build engine
+        shell: pwsh
+        run: |
+          msbuild src\Engine.vcxproj /p:Configuration=Release /p:Platform=x64 /p:WindowsTargetPlatformVersion=$env:SDK_VERSION /m /v:minimal
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed" }
+
+      - name: Assemble layout
+        shell: pwsh
+        run: |
+          Copy-Item src\bin\Release\x64\Engine.exe layout\
+          Copy-Item src\Package.appxmanifest layout\AppxManifest.xml
+          Copy-Item src\shaders\*.cso layout\shaders\
+          Copy-Item assets\Q3KS_head.bin layout\assets\
+
+      - name: Package and sign
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.PFX_PASSWORD }}
+        run: |
+          $pass = if ($env:PFX_PASSWORD) { $env:PFX_PASSWORD } else { 'boxinfer-dev-cert' }
+          $bin = "C:\Program Files (x86)\Windows Kits\10\bin\$env:SDK_VERSION\x64"
+          $makeappx = (Get-ChildItem "$bin\makeappx.exe" | Select-Object -First 1).FullName
+          $signtool = (Get-ChildItem "$bin\signtool.exe" | Select-Object -First 1).FullName
+          & $makeappx pack /d layout /p engine.appx /overwrite
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+          & $signtool sign /fd SHA256 /f cert\probe.pfx /p $pass engine.appx
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-artifacts
+          path: |
+            engine.appx
+            cert\probe.cer
